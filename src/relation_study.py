@@ -33,12 +33,18 @@ def build_parser():
     prepare.add_argument("--per-split", type=int, default=5)
     prepare.add_argument("--alternatives", type=int, default=2)
     prepare.add_argument("--output", type=Path, default=Path(".local/study"))
-    annotate = commands.add_parser("annotate", help="Export a blinded sheet from a frozen benchmark")
-    annotate.add_argument("--benchmark", type=Path, default=Path("data/evaluation/relations/v1.json"))
+    annotate = commands.add_parser(
+        "annotate", help="Export a blinded sheet from a frozen benchmark"
+    )
+    annotate.add_argument(
+        "--benchmark", type=Path, default=Path("data/evaluation/relations/v1.json")
+    )
     annotate.add_argument("--output", type=Path, default=Path(".local/study/annotations.csv"))
     for name in ("predict", "evaluate", "apply"):
         command = commands.add_parser(name)
-        command.add_argument("--benchmark", type=Path, default=Path("data/evaluation/relations/v1.json"))
+        command.add_argument(
+            "--benchmark", type=Path, default=Path("data/evaluation/relations/v1.json")
+        )
         command.add_argument(
             "--predictions", type=Path, default=Path(".local/study/predictions.json")
         )
