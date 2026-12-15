@@ -8,6 +8,7 @@ from collections import Counter
 from dataclasses import asdict, dataclass
 
 from rdflib import OWL, RDF, RDFS, Graph, URIRef
+from rdflib.compare import to_canonical_graph
 
 from src.build_ontology import NEWS
 
@@ -17,6 +18,12 @@ RELATIONS = (NEWS.involvesActor, NEWS.involvesGovernmentBody, NEWS.concernsPolic
 def fingerprint(value) -> str:
     encoded = json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False)
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def graph_fingerprint(graph: Graph) -> str:
+    return fingerprint(
+        sorted(tuple(term.n3() for term in triple) for triple in to_canonical_graph(graph))
+    )
 
 
 @dataclass(frozen=True)
