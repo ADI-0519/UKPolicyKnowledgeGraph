@@ -82,6 +82,12 @@ def test_precision_coverage_and_uncertain_denominators():
     assert relation_metrics({"a": "supported"}, set())["precision_adjudicated"] is None
 
 
+@pytest.mark.parametrize("label", ["", "support", "Supported", "unknown", None, True])
+def test_relation_metrics_rejects_invalid_labels_even_when_not_accepted(label):
+    with pytest.raises(ValueError, match="Relation labels"):
+        relation_metrics({"a": "supported", "b": label}, {"a"})
+
+
 def test_cache_replay_makes_no_new_calls_and_rejects_incomplete_predictions(
     study_case, tmp_path, monkeypatch
 ):
@@ -131,6 +137,26 @@ def test_paired_ablations_reuse_predictions_and_detect_wrong_types(
     # Test labels deliberately cover the entire synthetic pool; they are not human labels.
     report = evaluate(graph, bundle, annotations, predictions)
     assert len(report["results"]) == 3 * (1 + 4 * len(bundle["protocol"]["thresholds"]))
+    for row in report["results"]:
+        for breakdown in (row["by_source"], row["by_schema"]):
+            for count in (
+                "candidates",
+                "supported",
+                "unsupported",
+                "uncertain",
+                "accepted",
+                "true_positives",
+                "false_positives",
+                "false_negatives",
+                "accepted_uncertain",
+            ):
+                assert sum(group[count] for group in breakdown.values()) == row[count]
+        assert row["by_schema"]["valid"]["candidates"] == 3
+        assert row["by_schema"]["invalid"]["candidates"] == 3
+        present_source = "guardian" if row["split"] == "source_holdout" else "govuk"
+        absent_source = "govuk" if present_source == "guardian" else "guardian"
+        assert row["by_source"][present_source]["candidates"] == row["candidates"]
+        assert row["by_source"][absent_source]["candidates"] == 0
     raw = next(
         r
         for r in report["results"]
