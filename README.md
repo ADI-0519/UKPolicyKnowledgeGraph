@@ -1,4 +1,52 @@
-# 5CCSAKNE Coursework 2
+# UK Policy Knowledge Graph
+
+A UK policy knowledge graph linking events, actors, institutions and topics.
+The original coursework pipeline is preserved below. The relation study adds
+source-passage retrieval, ontology checks, blinded annotation and paired filter
+ablations without treating old event-level judgments as relation labels.
+
+## Relation study: current status
+
+| Capability | Evidence / status |
+| --- | --- |
+| Passage retrieval and relation checks | [Implementation](src/relation_grounding.py), including exact citations and domain/range checks |
+| Frozen development, source and chronological splits | [Version 1 benchmark](data/evaluation/relations/v1.json): 135 candidates, 15 documents; 8 duplicates excluded |
+| Heuristic and cached LLM comparisons | [Evaluator](src/evaluate_relations.py), with evidence-only, ontology-only, combined and unfiltered decisions |
+| Human relation judgments | **Pending.** Annotation exports have blank labels; legacy reviewer provenance is unverified |
+| Measured precision–coverage results | **Pending.** No new human-benchmark scores are claimed |
+
+The chronological holdout uses later publication dates **within March–April
+2026**, not a new later collection. The evidence gate combines a fallible model
+support verdict with citation-integrity checks; it does not prove entailment.
+
+### Run the relation study
+
+Python 3.11 is used by CI. Create and activate a virtual environment and install
+`requirements.txt`, then:
+
+```bash
+# Export a blinded annotation sheet for the committed frozen candidate pool.
+python -m src.relation_study annotate
+
+# Cache-only by default; missing predictions cause an error.
+python -m src.relation_study predict
+
+# Explicitly allow sending retrieved passages to OpenAI and paid API calls.
+# Requires a valid OPENAI_API_KEY in the ignored .env file.
+python -m src.relation_study predict --live
+
+# Only succeeds after every relation has a genuine human judgment.
+python -m src.relation_study evaluate
+
+# Write combined-filter decisions, an audit and a separate Turtle graph.
+python -m src.relation_study apply
+```
+
+See [the study guide](docs/relation_study.md) for annotation rules, denominators,
+sampling limitations and reproducibility. Local annotations, caches and working
+specifications are ignored. Tests use synthetic labels, not human data.
+
+## Legacy coursework pipeline
 
 Knowledge Engineering coursework: a knowledge graph of UK parliamentary and government policy events reported in UK news, built over a rolling 30-day collection window from structured and unstructured sources. The submitted snapshot covers 23 March 2026 to 22 April 2026 and is fixed for examiner reproducibility.
 
