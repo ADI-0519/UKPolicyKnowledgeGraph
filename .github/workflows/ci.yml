@@ -7,10 +7,6 @@ on:
       - dev
       - hotfix/**
   pull_request:
-    branches:
-      - main
-      - dev
-      - hotfix/**
   workflow_dispatch:
 
 jobs:
@@ -72,7 +68,7 @@ jobs:
           from pathlib import Path
           from rdflib import Graph
 
-          ttl_files = list(Path("kg").rglob("*.ttl"))
+          ttl_files = list(Path("kg").rglob("*.ttl")) + list(Path("ontology").rglob("*.ttl"))
           if not ttl_files:
               print("No Turtle files found in kg/, skipping TTL validation.")
           else:
