@@ -52,7 +52,7 @@ Completion additions:
 - `157` `news:matchedToSourceRecord` links
 - `5` `news:representedInOfficialSource` links
 - RAG additions: `7` actor links, `6` department links, `114` topic links
-- RAG precision (manual annotation, all 127 accepted): `96.8%` (`91/94` events fully correct, `3` incorrect additions)
+- Legacy event correctness: `96.8%` (`91/94` event-level labels, reviewer provenance unverified). These labels do not establish precision over the `127` individual additions.
 - Total delta from prototype to completed KG: `505` triples
 
 Structural judgment:
