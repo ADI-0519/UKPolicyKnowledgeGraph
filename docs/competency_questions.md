@@ -1,6 +1,6 @@
 # Final Competency Questions
 
-This document contains the current competency-question design for the coursework.
+These competency questions define the queries used to explore and validate the knowledge graph.
 
 Project scope:
 

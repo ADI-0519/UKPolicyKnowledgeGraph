@@ -162,7 +162,7 @@ def test_fetch_govuk_data_paginates_until_window_results_found(monkeypatch):
                 "title": "Too new result",
                 "link": "/government/publications/too-new-result",
                 "public_timestamp": "2026-05-01T11:00:00Z",
-                "description": "Outside the coursework window.",
+                "description": "Outside the collection window.",
                 "format": "policy_paper",
                 "organisations": ["Cabinet Office"],
             }
@@ -184,7 +184,7 @@ def test_fetch_govuk_data_paginates_until_window_results_found(monkeypatch):
                 "title": "Older result",
                 "link": "/government/publications/older-result",
                 "public_timestamp": "2026-03-01T11:00:00Z",
-                "description": "Older than the coursework window.",
+                "description": "Older than the collection window.",
                 "format": "policy_paper",
                 "organisations": ["Cabinet Office"],
             },
