@@ -99,9 +99,11 @@ def retrieve(candidate: Candidate, passages: list[Passage], *, limit: int = 3) -
             math.log(1 + len(eligible) / frequency[t]) for t in query & terms[passage.passage_id]
         )
 
-    return sorted(
-        (p for p in eligible if score(p) > 0), key=lambda p: (-score(p), p.start, p.passage_id)
-    )[:limit]
+    ranked = sorted(
+        ((score(p), p) for p in eligible),
+        key=lambda item: (-item[0], item[1].start, item[1].passage_id),
+    )
+    return [passage for relevance, passage in ranked if relevance > 0][:limit]
 
 
 def type_closure(graph: Graph, node: URIRef) -> set[URIRef]:
@@ -214,17 +216,13 @@ def assess(
 def heuristic_prediction(candidate: Candidate, retrieved: list[Passage]) -> dict:
     """Deliberately simple co-occurrence baseline; not an entailment test."""
     subject_terms, object_terms = tokens(candidate.subject_label), tokens(candidate.object_label)
-    passage = next(
-        (
-            p
-            for p in retrieved
-            if subject_terms
-            and object_terms
-            and subject_terms <= tokens(p.text)
-            and object_terms <= tokens(p.text)
-        ),
-        None,
-    )
+    passage = None
+    if subject_terms and object_terms:
+        for candidate_passage in retrieved:
+            passage_terms = tokens(candidate_passage.text)
+            if subject_terms <= passage_terms and object_terms <= passage_terms:
+                passage = candidate_passage
+                break
     return {
         "proposed": passage is not None,
         "confidence": 1.0 if passage else 0.0,

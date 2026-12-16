@@ -1,5 +1,7 @@
 """Cached LLM relation decisions and paired evidence/ontology filter ablations."""
 
+import json
+from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -67,7 +69,7 @@ ABLATIONS = {
 
 def request_payload(candidate, passages, model: str) -> dict:
     return {
-        "candidate": serialise([candidate])[0],
+        "candidate": asdict(candidate),
         "passages": serialise(passages),
         "requested_model": model,
         "prompt_hash": PROMPT_HASH,
@@ -90,8 +92,6 @@ def predict(bundle: dict, cache_dir: Path, *, live: bool = False) -> dict:
                 raise ValueError(
                     f"No cached prediction for {candidate.candidate_id}; use --live to request it"
                 )
-            import json
-
             try:
                 response = request_structured_output(
                     INSTRUCTIONS, json.dumps(payload, ensure_ascii=False), RESPONSE_FORMAT
@@ -99,12 +99,10 @@ def predict(bundle: dict, cache_dir: Path, *, live: bool = False) -> dict:
             except Exception as exc:
                 # Provider messages can contain credentials or private request text.
                 raise ValueError(
-                    f"LLM request failed ({type(exc).__name__}); no result was substituted"
+                    f"LLM request failed ({type(exc).__name__}); completed responses remain cached"
                 ) from None
             if response is None:
-                raise ValueError(
-                    "LLM unavailable: no predictions were fabricated; existing cache is retained"
-                )
+                raise ValueError("LLM unavailable; existing cached responses are retained")
             validate_prediction(response)
             cached = {
                 "request_hash": request_hash,
