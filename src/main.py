@@ -117,7 +117,7 @@ def build_arg_parser():
 def main():
     args = build_arg_parser().parse_args()
     timestamp = build_timestamp()
-    print(f"[PIPELINE] Starting CW2 KG pipeline at {timestamp}")
+    print(f"[PIPELINE] Starting UK Policy Knowledge Graph pipeline at {timestamp}")
     print(f"[PIPELINE] Scope: {CONFIG['project_scope']}")
 
     # stage 1: collect all source data

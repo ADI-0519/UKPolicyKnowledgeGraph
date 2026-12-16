@@ -1,10 +1,58 @@
-# 5CCSAKNE Coursework 2
+# UK Policy Knowledge Graph
 
-Knowledge Engineering coursework: a knowledge graph of UK parliamentary and government policy events reported in UK news, built over a rolling 30-day collection window from structured and unstructured sources. The submitted snapshot covers 23 March 2026 to 22 April 2026 and is fixed for examiner reproducibility.
+A UK policy knowledge graph linking events, actors, institutions and topics.
+The pipeline combines news reporting with official records. A separate relation
+study checks proposed links against source passages and ontology constraints,
+with blinded annotation and paired filter comparisons.
 
-## Reproducing the Submitted Run (examiners start here)
+## Relation study: current status
 
-The pipeline is designed to be reproduced **offline from cached snapshots**. No API keys are required. Run:
+| Capability | Evidence / status |
+| --- | --- |
+| Passage retrieval and relation checks | [Implementation](src/relation_grounding.py), including exact citations and domain/range checks |
+| Frozen development, source and chronological splits | [Version 1 benchmark](data/evaluation/relations/v1.json): 135 candidates, 15 documents; 8 duplicates excluded |
+| Heuristic and cached LLM comparisons | [Evaluator](src/evaluate_relations.py), with evidence-only, ontology-only, combined and unfiltered decisions |
+| Human relation judgments | **Pending.** Annotation exports have blank labels; legacy reviewer provenance is unverified |
+| Measured precision–coverage results | **Pending.** No new human-benchmark scores are claimed |
+
+The chronological holdout uses later publication dates **within March–April
+2026**, not a new later collection. The evidence gate combines a fallible model
+support verdict with citation-integrity checks; it does not prove entailment.
+
+### Run the relation study
+
+Python 3.11 is used by CI. Create and activate a virtual environment and install
+`requirements.txt`, then:
+
+```bash
+# Export a blinded annotation sheet for the committed frozen candidate pool.
+python -m src.relation_study annotate
+
+# Cache-only by default; missing predictions cause an error.
+python -m src.relation_study predict
+
+# Explicitly allow sending retrieved passages to OpenAI and paid API calls.
+# Requires a valid OPENAI_API_KEY in the ignored .env file.
+python -m src.relation_study predict --live
+
+# Only succeeds after every relation has a genuine human judgment.
+python -m src.relation_study evaluate
+
+# Write combined-filter decisions, an audit and a separate Turtle graph.
+python -m src.relation_study apply
+```
+
+See [the study guide](docs/relation_study.md) for annotation rules, denominators,
+sampling limitations and reproducibility. Local annotations, caches and working
+specifications are ignored. Tests use synthetic labels, not human data.
+
+## Build the knowledge graph
+
+The pipeline collects UK parliamentary and government policy events over a rolling 30-day window, combining news reporting with official records. The reference snapshot covers 23 March 2026 to 22 April 2026.
+
+## Run from the reference snapshot
+
+Install the dependencies, then run with archived source snapshots:
 
 ```bash
 python -m venv .venv
@@ -20,7 +68,7 @@ python -m src.main --from-cache
 `--from-cache` reads from two directories that must be present at the repo root:
 
 - `data/raw/{guardian,parliament,govuk,wikidata}/` — source API snapshots used as the input to normalisation and extraction.
-- `data/cache/openai/` — cached OpenAI responses for the LLM-assisted extraction (Stage 3) and the RAG completion step (Stage 9). With this cache present, the pipeline runs fully offline and produces the same triples as the submitted run. Without it, Stage 3 will fall back to heuristics only and Stage 9 will skip RAG enrichment, so the completed graph will differ.
+- `data/cache/openai/` — cached model responses for extraction (Stage 3) and completion (Stage 9). Missing responses can change the resulting graph: extraction falls back to heuristics and completion skips additions when no model is available. If an API key is configured, cache misses may trigger live model calls; `--from-cache` controls source collection, not model access.
 
 If either directory is shipped as a separate archive, unpack it at the repo root before running the command above.
 
@@ -76,7 +124,7 @@ python -m pytest
 
 ## Running Evaluations
 
-After reproducing the submitted run with `python -m src.main --from-cache`, the evaluation scripts can be run with their default artefacts:
+After building the graph with `python -m src.main --from-cache`, run the evaluations against its artifacts:
 
 ```bash
 python -m src.evaluate_extraction evaluate
@@ -90,7 +138,7 @@ These commands align with the evaluator defaults in `src/`:
 - `src.evaluate_rag` reads `output/completion_audit.json` and cached RAG completion payloads, writing `output/rag_evaluation.json` and `docs/rag_evaluation.md`.
 - `src.evaluate_completion` compares `kg/generated/prototype_kg.ttl` with `kg/generated/completed_kg.ttl` for the selected competency questions, includes cached direct-LLM baseline answers when available, and writes `docs/baseline_comparison.md`.
 
-## Live-API Mode (not required for marking)
+## Collect fresh sources
 
 To re-collect data from live APIs instead of using the shipped cache:
 

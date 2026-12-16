@@ -40,9 +40,11 @@ class TestUtilityFunctions:
     def test_is_within_configured_window(self):
         from datetime import date, timedelta
 
-        today = date.today()
-        inside = (today - timedelta(days=15)).isoformat() + "T10:00:00Z"
-        outside = (today - timedelta(days=45)).isoformat() + "T10:00:00Z"
+        from src.config import CONFIG
+
+        end = date.fromisoformat(CONFIG["date_end"])
+        inside = (end - timedelta(days=15)).isoformat() + "T10:00:00Z"
+        outside = (end - timedelta(days=45)).isoformat() + "T10:00:00Z"
         assert is_within_configured_window(inside) is True
         assert is_within_configured_window(outside) is False
 
@@ -216,7 +218,7 @@ class TestSourceNormalisation:
                         "title": "Out-of-window policy paper",
                         "link": "/government/publications/out-of-window-policy-paper",
                         "public_timestamp": "2026-04-20T09:15:00Z",
-                        "description": "A policy paper outside the fixed coursework window.",
+                        "description": "A policy paper outside the reference collection window.",
                         "format": "policy_paper",
                         "organisations": ["Cabinet Office"],
                     }

@@ -6,7 +6,7 @@ Project scope:
 
 `UK parliamentary and government policy events reported in UK news over a rolling 30-day collection window, using Guardian as the core textual reporting source, Parliament/Hansard and GOV.UK as official sources, optional Wikidata enrichment, and OpenAI for constrained extraction support where configured.`
 
-The submitted cached snapshot covers 23 March 2026 to 22 April 2026 and is fixed for examiner reproducibility.
+The reference snapshot covers 23 March 2026 to 22 April 2026 and is retained for reproducibility.
 
 ## Current Pipeline State
 
@@ -154,7 +154,7 @@ Completion improves the query layer without changing the core ontology:
 - `news:reportsOn` lets queries start from articles and navigate to events.
 - `news:matchedToSourceRecord` makes cross-source alignment explicit for source-integration audits.
 - Mirroring existing `representedInOfficialSource` evidence into `matchedToSourceRecord` keeps official-source integration visible even when the graph is inspected outside the CQ query set.
-- `news:involvesActor`, `news:involvesGovernmentBody`, and `news:concernsPolicyTopic` links added by the RAG step make events queryable that were previously invisible to CQs requiring actor or topic filtering. The 7 actor links, 6 department links, and 114 topic links were not present in the prototype KG. Manual annotation of all 127 accepted additions gives estimated precision of 96.8% (3 incorrect: one actor hallucination and two misapplied topic labels on local election events).
+- `news:involvesActor`, `news:involvesGovernmentBody`, and `news:concernsPolicyTopic` links added by the legacy RAG step make events queryable that were previously invisible to CQs requiring actor or topic filtering. The recorded additions comprise 7 actor links, 6 department links and 114 topic links. The legacy labels judge 91 of 94 events correct; this is event-level correctness, not precision over 127 relations. Reviewer provenance is not recorded.
 
 The latest run confirms this is enough for all `20/20` competency queries to return at least one row.
 

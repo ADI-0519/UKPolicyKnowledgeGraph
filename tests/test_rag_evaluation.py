@@ -1,6 +1,6 @@
 import json
 
-from src.evaluate_rag import build_entry, build_report, uri_to_label
+from src.evaluate_rag import build_entry, build_markdown, build_report, uri_to_label
 
 
 def make_audit_entry(
@@ -106,3 +106,30 @@ def test_build_report_skips_entries_with_no_rag(monkeypatch, tmp_path):
     assert report["summary"]["events_with_rag_additions"] == 2
     assert report["summary"]["events_skipped_no_rag"] == 1
     assert len(report["entries"]) == 2
+
+
+def test_legacy_correctness_uses_events_not_relation_count(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        "src.evaluate_rag.load_rag_cache", lambda uri: {"proposed_topics": ["A", "B"]}
+    )
+    monkeypatch.setattr(
+        "src.evaluate_rag.load_gold_annotations",
+        lambda: {"event-a": {"manual_correct": True}, "event-b": {"manual_correct": False}},
+    )
+    path = tmp_path / "audit.json"
+    path.write_text(
+        json.dumps(
+            {
+                "entries": [
+                    make_audit_entry("event-a", topics=["A", "B"]),
+                    make_audit_entry("event-b", topics=["A"]),
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    report = build_report(path)
+    assert report["summary"]["total_accepted"] == 3
+    assert report["summary"]["event_correctness_rate"] == 0.5
+    assert report["summary"]["annotation_unit"] == "event"
+    assert "not relation precision" in build_markdown(report)
