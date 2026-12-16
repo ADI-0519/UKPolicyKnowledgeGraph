@@ -21,6 +21,7 @@ from src.relation_grounding import (
 )
 
 SPLITS = ("development", "source_holdout", "temporal_holdout")
+ANNOTATION_LABELS = frozenset({"supported", "unsupported", "uncertain"})
 ANNOTATION_FIELDS = (
     "candidate_id",
     "subject",
@@ -289,6 +290,26 @@ def validate_benchmark(bundle: dict) -> tuple[list[Candidate], list[Passage]]:
     return candidates, passages
 
 
+def annotation_context(candidate: Candidate, document: dict, passages: list[Passage]) -> dict:
+    """Immutable fields describing the relation and source shown to its reviewer."""
+    return {
+        "candidate_id": candidate.candidate_id,
+        "subject": candidate.subject_label,
+        "relation": candidate.predicate.rsplit("#", 1)[-1],
+        "object": candidate.object_label,
+        "source_url": document["url"],
+        "published_at": document["published_at"],
+        "passages": json.dumps(
+            [
+                {"passage_id": p.passage_id, "text": p.text}
+                for p in passages
+                if p.document_id == candidate.document_id
+            ],
+            ensure_ascii=False,
+        ),
+    }
+
+
 def export_annotations(bundle: dict, path: Path) -> None:
     candidates, passages = validate_benchmark(bundle)
     documents = {d["id"]: d for d in bundle["documents"]}
@@ -297,38 +318,37 @@ def export_annotations(bundle: dict, path: Path) -> None:
         writer = csv.DictWriter(stream, fieldnames=ANNOTATION_FIELDS)
         writer.writeheader()
         for candidate in sorted(candidates, key=lambda c: fingerprint(["blind", c.candidate_id])):
-            document = documents[candidate.document_id]
             writer.writerow(
-                {
-                    "candidate_id": candidate.candidate_id,
-                    "subject": candidate.subject_label,
-                    "relation": candidate.predicate.rsplit("#", 1)[-1],
-                    "object": candidate.object_label,
-                    "source_url": document["url"],
-                    "published_at": document["published_at"],
-                    "passages": json.dumps(
-                        [
-                            {"passage_id": p.passage_id, "text": p.text}
-                            for p in passages
-                            if p.document_id == candidate.document_id
-                        ],
-                        ensure_ascii=False,
-                    ),
-                }
+                annotation_context(candidate, documents[candidate.document_id], passages)
             )
 
 
 def load_annotations(bundle: dict, path: Path) -> dict[str, dict]:
     candidates, passages = validate_benchmark(bundle)
     index = {c.candidate_id: c for c in candidates}
+    documents = {d["id"]: d for d in bundle["documents"]}
     passage_index = {p.passage_id: p for p in passages}
     reviewed = {}
     with path.open(newline="", encoding="utf-8-sig") as stream:
-        for row in csv.DictReader(stream):
+        reader = csv.DictReader(stream)
+        if (
+            reader.fieldnames is None
+            or len(reader.fieldnames) != len(ANNOTATION_FIELDS)
+            or set(reader.fieldnames) != set(ANNOTATION_FIELDS)
+        ):
+            raise ValueError("Annotation CSV headers must match the exported fields exactly")
+        for row in reader:
+            if None in row or any(value is None for value in row.values()):
+                raise ValueError("Annotation row has missing or extra fields")
             candidate_id = row["candidate_id"]
             if candidate_id not in index or candidate_id in reviewed:
                 raise ValueError("Unknown or duplicate annotation candidate")
-            if row["label"] not in {"supported", "unsupported", "uncertain"}:
+            candidate = index[candidate_id]
+            expected = annotation_context(candidate, documents[candidate.document_id], passages)
+            for field, value in expected.items():
+                if row[field] != value:
+                    raise ValueError(f"Annotation context differs from frozen benchmark: {field}")
+            if row["label"] not in ANNOTATION_LABELS:
                 raise ValueError(
                     "Every candidate needs a human judgment; blank labels cannot be scored"
                 )

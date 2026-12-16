@@ -7,12 +7,19 @@ from rdflib import Graph
 
 from src.config import CONFIG
 from src.openai_client import request_structured_output
-from src.relation_benchmark import SPLITS, read_json, validate_benchmark, write_json
+from src.relation_benchmark import (
+    ANNOTATION_LABELS,
+    SPLITS,
+    read_json,
+    validate_benchmark,
+    write_json,
+)
 from src.relation_grounding import (
     assess,
     fingerprint,
     graph_fingerprint,
     heuristic_prediction,
+    ontology_violations,
     retrieve,
     serialise,
     validate_prediction,
@@ -150,6 +157,10 @@ def validate_predictions(bundle: dict, predictions: dict) -> dict:
 
 
 def relation_metrics(labels: dict[str, str], accepted: set[str]) -> dict:
+    if any(
+        not isinstance(label, str) or label not in ANNOTATION_LABELS for label in labels.values()
+    ):
+        raise ValueError("Relation labels must be supported, unsupported or uncertain")
     if not accepted <= labels.keys():
         raise ValueError("Accepted relation has no annotation")
     supported = {key for key, label in labels.items() if label == "supported"}
@@ -176,6 +187,16 @@ def relation_metrics(labels: dict[str, str], accepted: set[str]) -> dict:
     }
 
 
+def grouped_metrics(
+    labels: dict[str, str], accepted: set[str], groups: dict[str, set[str]]
+) -> dict:
+    results = {}
+    for name, candidate_ids in groups.items():
+        group_labels = {key: label for key, label in labels.items() if key in candidate_ids}
+        results[name] = relation_metrics(group_labels, accepted & group_labels.keys())
+    return results
+
+
 def evaluate(graph: Graph, bundle: dict, annotations: dict, predictions: dict) -> dict:
     candidates, passages = validate_benchmark(bundle)
     if graph_fingerprint(graph) != bundle["graph_hash"]:
@@ -183,7 +204,16 @@ def evaluate(graph: Graph, bundle: dict, annotations: dict, predictions: dict) -
     index = validate_predictions(bundle, predictions)
     if set(annotations) != {c.candidate_id for c in candidates}:
         raise ValueError("Annotations must cover every candidate")
-    split_by_doc = {d["id"]: d["split"] for d in bundle["documents"]}
+    documents = {d["id"]: d for d in bundle["documents"]}
+    source_groups = {
+        source: {c.candidate_id for c in candidates if documents[c.document_id]["source"] == source}
+        for source in sorted({d["source"] for d in documents.values()})
+    }
+    valid = {c.candidate_id for c in candidates if not ontology_violations(graph, c)}
+    schema_groups = {
+        "valid": valid,
+        "invalid": {c.candidate_id for c in candidates} - valid,
+    }
     retrieved = {
         c.candidate_id: retrieve(c, passages, limit=bundle["protocol"]["retrieval_limit"])
         for c in candidates
@@ -219,7 +249,7 @@ def evaluate(graph: Graph, bundle: dict, annotations: dict, predictions: dict) -
             labels = {
                 c.candidate_id: annotations[c.candidate_id]["label"]
                 for c in candidates
-                if split_by_doc[c.document_id] == split
+                if documents[c.document_id]["split"] == split
             }
             rows.append(
                 {
@@ -228,6 +258,8 @@ def evaluate(graph: Graph, bundle: dict, annotations: dict, predictions: dict) -
                     "threshold": threshold,
                     "split": split,
                     **relation_metrics(labels, accepted & labels.keys()),
+                    "by_source": grouped_metrics(labels, accepted, source_groups),
+                    "by_schema": grouped_metrics(labels, accepted, schema_groups),
                 }
             )
     return {

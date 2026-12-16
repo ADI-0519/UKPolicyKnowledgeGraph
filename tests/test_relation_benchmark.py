@@ -4,6 +4,7 @@ from dataclasses import asdict
 import pytest
 
 from src.relation_benchmark import (
+    ANNOTATION_FIELDS,
     assign_splits,
     export_annotations,
     load_annotations,
@@ -104,7 +105,8 @@ def test_annotation_export_is_blank_and_does_not_overwrite(study_bundle, tmp_pat
         load_annotations(study_bundle, path)
 
 
-def test_annotation_import_requires_identity_and_complete_pool(study_bundle, tmp_path):
+@pytest.fixture
+def reviewed_sheet(study_bundle, tmp_path):
     path = tmp_path / "annotations.csv"
     export_annotations(study_bundle, path)
     with path.open(encoding="utf-8", newline="") as stream:
@@ -122,18 +124,82 @@ def test_annotation_import_requires_identity_and_complete_pool(study_bundle, tmp
             rationale="Synthetic fixture only",
         )
 
-    def save(rows_to_save):
-        with path.open("w", encoding="utf-8", newline="") as stream:
-            writer = csv.DictWriter(stream, fieldnames=rows[0].keys())
-            writer.writeheader()
-            writer.writerows(rows_to_save)
+    write_annotation_rows(path, rows)
+    return path, rows
 
-    save(rows)
+
+def write_annotation_rows(path, rows, fieldnames=ANNOTATION_FIELDS):
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fieldnames, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def test_annotation_import_requires_identity_and_complete_pool(study_bundle, reviewed_sheet):
+    path, rows = reviewed_sheet
     assert len(load_annotations(study_bundle, path)) == 3
-    save(rows[:-1])
+    write_annotation_rows(path, rows[:-1])
     with pytest.raises(ValueError, match="entire frozen"):
         load_annotations(study_bundle, path)
     rows[0]["annotator"] = ""
-    save(rows)
+    write_annotation_rows(path, rows)
     with pytest.raises(ValueError, match="identity"):
+        load_annotations(study_bundle, path)
+
+
+@pytest.mark.parametrize(
+    "field", ["subject", "relation", "object", "source_url", "published_at", "passages"]
+)
+def test_annotation_import_rejects_changed_review_context(study_bundle, reviewed_sheet, field):
+    path, rows = reviewed_sheet
+    rows[0][field] += " changed"
+    write_annotation_rows(path, rows)
+    with pytest.raises(ValueError, match=f"frozen benchmark: {field}"):
+        load_annotations(study_bundle, path)
+
+
+def test_annotation_import_rejects_independently_sorted_subject_column(
+    study_bundle, reviewed_sheet
+):
+    path, rows = reviewed_sheet
+    rows[0]["subject"], rows[1]["subject"] = rows[1]["subject"], rows[0]["subject"]
+    write_annotation_rows(path, rows)
+    with pytest.raises(ValueError, match="frozen benchmark: subject"):
+        load_annotations(study_bundle, path)
+
+
+@pytest.mark.parametrize(
+    "fieldnames",
+    [
+        ANNOTATION_FIELDS[:-1],
+        (*ANNOTATION_FIELDS, "extra"),
+        (*ANNOTATION_FIELDS[:-1], ANNOTATION_FIELDS[0]),
+    ],
+    ids=["missing", "extra", "duplicate"],
+)
+def test_annotation_import_rejects_invalid_headers(study_bundle, reviewed_sheet, fieldnames):
+    path, rows = reviewed_sheet
+    write_annotation_rows(path, rows, fieldnames)
+    with pytest.raises(ValueError, match="headers"):
+        load_annotations(study_bundle, path)
+
+
+def test_annotation_import_allows_reordered_rows_and_columns(study_bundle, reviewed_sheet):
+    path, rows = reviewed_sheet
+    write_annotation_rows(path, rows[::-1], ANNOTATION_FIELDS[::-1])
+    assert len(load_annotations(study_bundle, path)) == len(rows)
+
+
+@pytest.mark.parametrize("extra", [False, True], ids=["missing", "extra"])
+def test_annotation_import_rejects_malformed_row_width(study_bundle, reviewed_sheet, extra):
+    path, _ = reviewed_sheet
+    with path.open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.reader(stream))
+    if extra:
+        rows[1].append("unheaded value")
+    else:
+        rows[1].pop()
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        csv.writer(stream).writerows(rows)
+    with pytest.raises(ValueError, match="missing or extra fields"):
         load_annotations(study_bundle, path)

@@ -66,6 +66,23 @@ def build_parser():
 
 
 def run(args):
+    if args.command == "apply" and args.output.suffix.lower() != ".json":
+        raise ValueError(
+            "Apply output must end in .json so the audit and Turtle graph are separate"
+        )
+    if args.command in {"predict", "evaluate", "apply"}:
+        inputs = [args.benchmark]
+        outputs = [args.predictions] if args.command == "predict" else [args.output]
+        if args.command != "predict":
+            inputs.extend([args.predictions, args.kg])
+        if args.command == "evaluate":
+            inputs.append(args.annotations)
+        if args.command == "apply":
+            outputs.append(args.output.with_suffix(".ttl"))
+        if {p.resolve() for p in inputs} & {p.resolve() for p in outputs}:
+            raise ValueError(
+                "Study outputs must not overwrite benchmark, predictions, annotations or input graph"
+            )
     if args.command == "annotate":
         export_annotations(read_json(args.benchmark), args.output)
         return
