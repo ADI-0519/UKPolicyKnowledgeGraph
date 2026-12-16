@@ -136,7 +136,8 @@ def build_report(audit_path):
         summary["annotated_total"] = len(annotated)
         summary["annotated_correct"] = n_correct
         summary["annotated_incorrect"] = n_incorrect
-        summary["estimated_precision"] = round(n_correct / len(annotated), 4)
+        summary["event_correctness_rate"] = round(n_correct / len(annotated), 4)
+        summary["annotation_unit"] = "event"
 
     return {
         "summary": summary,
@@ -165,12 +166,13 @@ def build_markdown(report):
     if annotated:
         n_correct = s.get("annotated_correct", 0)
         n_incorrect = s.get("annotated_incorrect", 0)
-        precision = s.get("estimated_precision", 0)
+        correctness = s.get("event_correctness_rate", 0)
         lines += [
-            f"- manually annotated: `{annotated}` accepted additions (complete)",
+            f"- legacy annotated events: `{annotated}` of `{s['events_with_rag_additions']}`",
             f"- manually judged correct: `{n_correct}`",
             f"- manually judged incorrect: `{n_incorrect}`",
-            f"- estimated precision: `{precision:.1%}`",
+            f"- event correctness rate: `{correctness:.1%}` (not relation precision)",
+            "- reviewer provenance is not recorded in the legacy annotations",
         ]
 
     lines += [

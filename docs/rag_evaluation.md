@@ -10,10 +10,10 @@
 - accepted actors: `7`
 - accepted departments: `6`
 - accepted topics: `114`
-- manually annotated: `94` accepted additions (complete)
+- legacy annotated events: `94` (reviewer provenance unverified)
 - manually judged correct: `91`
 - manually judged incorrect: `3`
-- estimated precision: `96.8%`
+- event correctness rate: `96.8%` (`91/94` events, **not relation precision**)
 
 ## Per-event sample
 
