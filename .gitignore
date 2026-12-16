@@ -11,12 +11,20 @@ coverage.xml
 htmlcov/
 
 .venv/
+.venv*/
 venv/
 env/
 
 .env
 .env.*
 !.env.example
+
+# Private working notes, specifications and unfinished annotation work.
+.local/
+.specs/
+/specs/
+docs/*specification*
+docs/*_plan.md
 
 .vscode/
 .idea/
