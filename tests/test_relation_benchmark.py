@@ -32,7 +32,7 @@ def study_bundle():
     candidates = [
         Candidate.create(
             r["id"],
-            "https://example.com/event",
+            f"https://example.com/event/{r['id']}",
             "http://example.org/news#involvesActor",
             "https://example.com/actor",
             r["title"],

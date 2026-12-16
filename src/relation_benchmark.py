@@ -107,7 +107,8 @@ def prepare_benchmark(
     }
     key_counts = Counter(key for pair in keys.values() for key in pair)
     excluded = [r["id"] for r in records if any(key_counts[key] > 1 for key in keys[r["id"]])]
-    records = [r for r in records if r["id"] not in set(excluded)]
+    excluded_ids = set(excluded)
+    records = [r for r in records if r["id"] not in excluded_ids]
     assignments = assign_splits(records, held_out_source=held_out_source, cutoff=cutoff)
     by_url = {}
     for article, url in graph.subject_objects(NEWS.articleURL):
@@ -129,9 +130,10 @@ def prepare_benchmark(
     }
     selected, candidates, passages = [], [], []
     counts = Counter()
+    used_events = set()
     for record in sorted(records, key=lambda r: fingerprint(r["id"])):
         split = assignments.get(record["id"])
-        events = sorted(by_url.get(record["url"], []))
+        events = sorted(set(by_url.get(record["url"], [])) - used_events)
         if split is None or counts[split] >= per_split or not events:
             continue
         event = events[0]
@@ -180,6 +182,7 @@ def prepare_benchmark(
             }
         )
         passages.extend(document_passages)
+        used_events.add(event)
         counts[split] += 1
     if any(counts[split] < per_split for split in SPLITS):
         raise ValueError(
@@ -219,6 +222,12 @@ def validate_benchmark(bundle: dict) -> tuple[list[Candidate], list[Passage]]:
         raise ValueError("Duplicate documents or empty candidate pool")
     if len({c.candidate_id for c in candidates}) != len(candidates):
         raise ValueError("Duplicate candidate IDs")
+    event_splits = {}
+    for candidate in candidates:
+        split = documents.get(candidate.document_id, {}).get("split")
+        if candidate.subject in event_splits and event_splits[candidate.subject] != split:
+            raise ValueError("Same event crosses evaluation splits")
+        event_splits[candidate.subject] = split
     if len({p.passage_id for p in passages}) != len(passages):
         raise ValueError("Duplicate passage IDs")
     if {row["split"] for row in documents.values()} != set(SPLITS):
