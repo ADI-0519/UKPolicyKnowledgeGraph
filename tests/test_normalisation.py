@@ -218,7 +218,7 @@ class TestSourceNormalisation:
                         "title": "Out-of-window policy paper",
                         "link": "/government/publications/out-of-window-policy-paper",
                         "public_timestamp": "2026-04-20T09:15:00Z",
-                        "description": "A policy paper outside the fixed coursework window.",
+                        "description": "A policy paper outside the reference collection window.",
                         "format": "policy_paper",
                         "organisations": ["Cabinet Office"],
                     }

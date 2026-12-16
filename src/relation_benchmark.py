@@ -121,11 +121,13 @@ def prepare_benchmark(
             if isinstance(node, URIRef) and graph.value(node, SCHEMA.name)
         }
     )
+    labels = {node: str(graph.value(node, SCHEMA.name)) for node in entities}
+    entity_types = {node: type_closure(graph, node) for node in entities}
     pools = {
         predicate: [
             node
             for node in entities
-            if all(cls in type_closure(graph, node) for cls in graph.objects(predicate, RDFS.range))
+            if all(cls in entity_types[node] for cls in graph.objects(predicate, RDFS.range))
         ]
         for predicate in RELATIONS
     }
@@ -150,7 +152,7 @@ def prepare_benchmark(
                 pool,
                 key=lambda node: (
                     node not in existing,
-                    str(graph.value(node, SCHEMA.name)).casefold() not in text,
+                    labels[node].casefold() not in text,
                     fingerprint([record["id"], str(predicate), str(node)]),
                 ),
             )
@@ -169,7 +171,7 @@ def prepare_benchmark(
                         predicate,
                         target,
                         event_label,
-                        graph.value(target, SCHEMA.name),
+                        labels[target],
                     )
                 )
         selected.append(

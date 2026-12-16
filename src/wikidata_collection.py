@@ -9,7 +9,7 @@ from src.config import CONFIG
 WIKIDATA_SPARQL_URL = "https://query.wikidata.org/sparql"
 REQUEST_HEADERS = {
     "Accept": "application/sparql-results+json",
-    "User-Agent": "5CCSAKNE-CW2-KG-Pipeline/1.0 (university coursework project)",
+    "User-Agent": "UKPolicyKnowledgeGraph/1.0 (https://github.com/ADI-0519/UKPolicyKnowledgeGraph)",
 }
 REQUEST_TIMEOUT = 90
 

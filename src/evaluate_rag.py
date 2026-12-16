@@ -77,7 +77,6 @@ def build_entry(audit_entry):
         "n_proposed": n_proposed,
         "n_accepted": n_accepted,
         "n_rejected": n_rejected,
-        # placeholder for manual annotation
         "manual_correct": None,
         "manual_notes": "",
     }
